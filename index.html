@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeGuru Power BI Evaluator — Architecture & Implementation Guide</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --accent: #4f46e5;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --slate-code: #0f172a;
+      --radius: 14px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1e3a8a 100%);
+      color: #fff;
+      padding: 28px 24px 22px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .container { max-width: 1220px; margin: 0 auto; }
+    .topbar h1 { margin: 0 0 6px; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+    .topbar p { margin: 0; color: #cbd5e1; font-size: 14px; max-width: 820px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .pill {
+      font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+      background: rgba(255,255,255,0.12); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.16);
+    }
+    .pill.green { background: rgba(16, 185, 129, 0.2); color: #a7f3d0; border-color: rgba(16,185,129,0.4); }
+    .nav-wrap {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .nav {
+      display: flex; gap: 6px; overflow-x: auto; padding: 10px 24px; max-width: 1220px; margin: 0 auto;
+    }
+    .tab-btn {
+      border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 10px;
+      cursor: pointer; white-space: nowrap; transition: all 0.15s;
+    }
+    .tab-btn:hover { background: var(--surface-2); color: var(--text); }
+    .tab-btn.active { background: var(--primary-soft); color: var(--primary); border-color: #bfdbfe; }
+    main { padding: 24px; max-width: 1220px; margin: 0 auto; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .section-title { font-size: 18px; font-weight: 800; margin: 0 0 6px; }
+    .section-sub { color: var(--muted); font-size: 13.5px; margin: 0 0 18px; }
+    .grid { display: grid; gap: 16px; }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow);
+    }
+    .card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px;
+      border-radius: 999px; text-transform: uppercase; letter-spacing: 0.03em;
+    }
+    .b-blue { background: var(--primary-soft); color: var(--primary); }
+    .b-green { background: var(--green-soft); color: var(--green); }
+    .b-amber { background: var(--amber-soft); color: var(--amber); }
+    .b-red { background: var(--red-soft); color: var(--red); }
+    .b-slate { background: var(--surface-2); color: var(--muted); }
+    .pipeline {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px;
+    }
+    .stage-btn {
+      text-align: left; background: var(--surface); border: 1.5px solid var(--border);
+      border-radius: 12px; padding: 12px 14px; cursor: pointer; transition: all 0.15s;
+    }
+    .stage-btn:hover { border-color: #93c5fd; transform: translateY(-1px); }
+    .stage-btn.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+    .stage-num { font-size: 11px; font-weight: 800; color: var(--primary); text-transform: uppercase; }
+    .stage-name { font-size: 14px; font-weight: 700; margin: 2px 0; color: var(--text); }
+    .stage-short { font-size: 12px; color: var(--muted); }
+    .detail-box {
+      background: var(--surface); border: 1.5px solid #bfdbfe; border-radius: var(--radius);
+      padding: 20px; box-shadow: var(--shadow);
+    }
+    .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-top: 14px; }
+    .mini-box { background: var(--surface-2); border-radius: 10px; padding: 12px; }
+    .mini-box h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
+    ul.clean { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--text); }
+    ul.clean li { margin-bottom: 5px; }
+    .tree {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px; background: var(--slate-code); color: #e2e8f0;
+      padding: 16px; border-radius: 12px; overflow-x: auto; line-height: 1.7;
+    }
+    .tree-item {
+      cursor: pointer; padding: 2px 6px; border-radius: 6px; display: block;
+    }
+    .tree-item:hover { background: rgba(255,255,255,0.1); }
+    .tree-item.active { background: rgba(37,99,235,0.35); color: #fff; }
+    .muted { color: var(--muted); font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--surface); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-2); font-size: 11.5px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
+    tr:last-child td { border-bottom: none; }
+    .chain {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 14px; background: var(--surface-2); border-radius: 12px; margin-bottom: 16px;
+    }
+    .chain-node {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 11px; font-size: 12.5px; font-weight: 700;
+    }
+    .chain-arrow { color: var(--primary); font-weight: 900; }
+    .alert {
+      border-radius: 12px; padding: 13px 16px; font-size: 13px; margin-bottom: 16px; border: 1px solid;
+    }
+    .alert-info { background: var(--primary-soft); border-color: #bfdbfe; color: #1e3a8a; }
+    .alert-warn { background: var(--amber-soft); border-color: #fde68a; color: #92400e; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px; background: var(--surface-2); padding: 1px 5px; border-radius: 5px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container">
+      <h1>CodeGuru Power BI Evaluator — Architecture &amp; Inspection Blueprint</h1>
+      <p>
+        End-to-end visual guide before coding: how student <code>.pbix</code> files, Google Drive folders, screenshots,
+        DAX execution, rubrics, and facilitator reviews work together under Option A (<strong>Engine Marks, AI Explains</strong>).
+      </p>
+      <div class="pill-row">
+        <span class="pill green">Option A: Engine Marks, AI Explains</span>
+        <span class="pill">Read-Only PBIX Inspection</span>
+        <span class="pill">Pending != Zero</span>
+        <span class="pill">Criterion -&gt; Test -&gt; Assertion -&gt; Evidence</span>
+        <span class="pill">Milestones 1-3 Gate Before Full Build</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="nav-wrap">
+    <nav class="nav" role="tablist">
+      <button class="tab-btn active" data-tab="flow">1. Evaluation Flow (8 Stages)</button>
+      <button class="tab-btn" data-tab="files">2. File &amp; Screenshot Inspection</button>
+      <button class="tab-btn" data-tab="tools">3. Tools &amp; Why We Use Them</button>
+      <button class="tab-btn" data-tab="folders">4. Folder Structure</button>
+      <button class="tab-btn" data-tab="rubric">5. Rubrics, Tests &amp; Scoring</button>
+      <button class="tab-btn" data-tab="milestones">6. Milestones &amp; Open Blockers</button>
+      <button class="tab-btn" data-tab="implemented" style="border-color:#a7f3d0;color:#059669;">After Implementation (Live Build)</button>
+    </nav>
+  </div>
+
+  <main>
+    <!-- TAB 1: FLOW -->
+    <section id="tab-flow" class="tab-panel active">
+      <h2 class="section-title">End-to-End Evaluation Pipeline</h2>
+      <p class="section-sub">Click any stage below to see exact inputs, outputs, what happens inside, and how errors are handled.</p>
+
+      <div class="pipeline" id="pipeline-buttons"></div>
+      <div class="detail-box" id="pipeline-detail"></div>
+    </section>
+
+    <!-- TAB 2: FILE & SCREENSHOT INSPECTION -->
+    <section id="tab-files" class="tab-panel">
+      <h2 class="section-title">How Every Student Deliverable Is Inspected</h2>
+      <p class="section-sub">
+        Students submit one <code>.pbix</code> (direct upload or Google Drive file/folder) plus optional screenshots (Module 8 Service / A02 profiling / Design) and short answers.
+      </p>
+
+      <div class="alert alert-info">
+        <strong>Core Rule:</strong> A <code>.pbix</code> is a ZIP package, not a picture. We inspect the actual data, Power Query M code, relationships, DAX formulas, and report JSON inside it. Screenshots <strong>never</strong> replace evidence the <code>.pbix</code> itself can provide.
+      </div>
+
+      <div class="grid grid-2" style="margin-bottom: 18px;">
+        <div class="card">
+          <h3><span class="badge b-blue">Inside .pbix</span> Package Components</h3>
+          <ul class="clean">
+            <li><strong><code>DataModel</code> (VertiPaq binary):</strong> Tables, columns, data types, imported rows, relationships, cardinality, filter direction, calculated columns/tables, DAX measures, RLS roles, storage mode.</li>
+            <li><strong><code>DataMashup</code> (M package):</strong> Power Query M scripts (<code>Section1.m</code>), query names, Excel/CSV/Web source paths, navigation steps.</li>
+            <li><strong><code>Report/Layout</code> or <code>PBIR</code>:</strong> Pages, visual types, positions, bound fields/measures, slicers, sync, conditional formatting, drill-through wells, back buttons.</li>
+            <li><strong><code>Connections</code> &amp; <code>Metadata/Settings</code>:</strong> Live-connection info, Desktop version, report format.</li>
+            <li><strong><code>DiagramLayout</code>:</strong> Visual box positions in Model view — <strong>never scored</strong> (a tidy diagram does not prove a star schema).</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3><span class="badge b-amber">Screenshots</span> How Screenshots Are Tackled</h3>
+          <ul class="clean">
+            <li><strong>1. Immutable Snapshot:</strong> At submission time, Drive API downloads the <code>.pbix</code> and up to <strong>10</strong> images (<code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>) with SHA-256 + modified timestamp.</li>
+            <li><strong>2. Page Matching:</strong> Screenshots are matched to report pages by page title and visible visuals.</li>
+            <li><strong>3. Strictly Scoped Usage:</strong>
+              <ul>
+                <li><strong>A02:</strong> Whole-dataset column profiling status bar screenshot.</li>
+                <li><strong>A07 &amp; Capstone (Design: 5 / 2 marks):</strong> Readability, contrast, hierarchy, label truncation — AI proposes a level from screenshot + extracted visual list; facilitator confirms.</li>
+                <li><strong>A08 (Service &amp; RLS View-As):</strong> Workspace, scheduled refresh, gateway, published app, and View-As screenshots showing the student's account.</li>
+              </ul>
+            </li>
+            <li><strong>4. Bad Screenshots = Pending, Never 0:</strong> Cropped, blurry, or mismatched screenshots return <code>UNABLE_TO_VERIFY</code> (ask for clear screenshot) or an integrity flag if from another student's workspace.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 style="margin: 10px 0;">Early Submission &amp; Storage-Mode Gates (Before Grading Starts)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Student Submission Situation</th>
+            <th>System Status</th>
+            <th>Score Impact</th>
+            <th>What Student / Facilitator Sees</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Private or deleted Google Drive link</td>
+            <td><span class="badge b-amber">LINK_NOT_ACCESSIBLE</span></td>
+            <td>No score (not 0)</td>
+            <td>"Share link as Anyone with the link – Viewer (or evaluator account) and resubmit."</td>
+          </tr>
+          <tr>
+            <td>Folder has no <code>.pbix</code>, or uploaded <code>.pbit</code> / <code>.xlsx</code> / <code>.pdf</code> / PBIP</td>
+            <td><span class="badge b-amber">MISSING_FILE / WRONG_FORMAT</span></td>
+            <td>No score (not 0)</td>
+            <td>Clear resubmission request asking for the <code>.pbix</code> saved from Power BI Desktop.</td>
+          </tr>
+          <tr>
+            <td>Multiple <code>.pbix</code> files in one Drive folder</td>
+            <td><span class="badge b-blue">READY (Flagged)</span></td>
+            <td>Graded normally</td>
+            <td>Picks assignment-matching filename (else newest), tells student which file was graded, flags facilitator.</td>
+          </tr>
+          <tr>
+            <td>Corrupted or password-protected <code>.pbix</code></td>
+            <td><span class="badge b-amber">INVALID_FILE</span></td>
+            <td>No score (not 0)</td>
+            <td>Resubmission request; never a silent zero.</td>
+          </tr>
+          <tr>
+            <td>Live-connected thin report (no <code>DataModel</code>)</td>
+            <td><span class="badge b-slate">PARTIAL_EXTRACTION</span></td>
+            <td>Report scored; Model/DAX/PQ = <strong>Pending</strong></td>
+            <td>Asks student for the <code>.pbix</code> containing the semantic model.</td>
+          </tr>
+          <tr>
+            <td>DirectQuery table where Import was expected</td>
+            <td><span class="badge b-slate">DIRECTQUERY_MODE</span></td>
+            <td>Structure scored; Output = <strong>Pending</strong></td>
+            <td>Facilitator decides; output checks cannot run without stored rows (except A09 Task 1).</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- TAB 3: TOOLS -->
+    <section id="tab-tools" class="tab-panel">
+      <h2 class="section-title">Tools Stack: What Each Tool Does, Why We Need It &amp; Its Limits</h2>
+      <p class="section-sub">No single library handles all of Power BI. Each component has one clear job and declared limits.</p>
+      <div class="grid grid-2" id="tools-grid"></div>
+    </section>
+
+    <!-- TAB 4: FOLDERS -->
+    <section id="tab-folders" class="tab-panel">
+      <h2 class="section-title">Proposed Folder Structure &amp; Responsibilities</h2>
+      <p class="section-sub">Matches your existing <code>central-evaluator</code> (SQL/Excel) + <code>async-lms</code> conventions. Click any file to inspect its role.</p>
+
+      <div class="grid grid-2">
+        <div class="tree" id="folder-tree"></div>
+        <div class="card" id="folder-detail">
+          <h3>Select a file on the left</h3>
+          <p class="muted">Click any module in the tree to see its exact responsibility, inputs, and outputs.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: RUBRIC, TESTS & SCORING -->
+    <section id="tab-rubric" class="tab-panel">
+      <h2 class="section-title">Rubric, Test-Case &amp; Assertion Traceability + Scoring Rules</h2>
+      <p class="section-sub">Every mark is traceable from requirement to evidence. Zero arbitrary deductions, zero AI grade overrides.</p>
+
+      <div class="chain">
+        <span class="chain-node">Requirement (REQ_A05_...)</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">Criterion (CRIT_...)</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">Test Case (TC_...)</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">Assertion (AS_...)</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">Evidence (EV_...)</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">Result Level -&gt; Marks</span>
+      </div>
+
+      <div class="grid grid-2" style="margin-bottom: 18px;">
+        <div class="card">
+          <h3>7 Official Result Levels</h3>
+          <table>
+            <thead><tr><th>Level</th><th>%</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Fully correct</strong></td><td><code>100%</code></td><td>Outcome, implementation &amp; function all met (incl. accepted alternatives).</td></tr>
+              <tr><td><strong>Mostly correct</strong></td><td><code>80%</code></td><td>Right result with minor slip (format string, required name, secondary technique cap).</td></tr>
+              <tr><td><strong>Partially correct</strong></td><td><code>50%</code></td><td>Significant gap, or main technique bypassed (e.g. cleaned in Excel not Power Query).</td></tr>
+              <tr><td><strong>Incorrect</strong></td><td><code>10%</code></td><td>Attempted with wrong result/logic (expected function alone earns at most 10%).</td></tr>
+              <tr><td><strong>Not attempted</strong></td><td><code>0%</code></td><td>File read cleanly and required work is absent (or confirmed hard-coded / unrelated).</td></tr>
+              <tr><td><strong>Unable to verify</strong></td><td><code>PENDING</code></td><td>Evaluator limit or unconfirmed AI design/summary — <strong>never 0, never rescaled</strong>.</td></tr>
+              <tr><td><strong>Not applicable</strong></td><td><code>N/A</code></td><td>Batch decision set by facilitator before marking; marks redistributed proportionally.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Key Fairness &amp; Anti-Error Rules</h3>
+          <ul class="clean">
+            <li><strong>Two-Stage Reference Pack:</strong> Stage A extracts reference <code>.pbix</code>; Stage B validates against official dataset &amp; facilitator approval before grading goes live.</li>
+            <li><strong>Pending Math Never Rescales:</strong> 55 awarded + 25 pending shows as <code>"55 awarded, 25 pending, out of 100"</code> — never <code>73.3/100</code>.</li>
+            <li><strong>One Mistake, One Penalty:</strong> Missing relationship penalizes the relationship criterion once; downstream measures are judged on formula logic and tagged <em>"affected by an earlier error"</em>.</li>
+            <li><strong>Assignment-Specific Alternatives:</strong> A05 allows <code>SUM</code> or <code>SUMX</code>, whereas Capstone explicitly requires <code>SUMX</code> (<code>SUM</code> capped at 80%).</li>
+            <li><strong>Multi-Context DAX Grid:</strong> A measure is tested at grand total, by region, by category, by month, and under slicers (`±0.01` / `0.01%`, `BLANK != 0`).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: MILESTONES & BLOCKERS -->
+    <section id="tab-milestones" class="tab-panel">
+      <h2 class="section-title">3 Mandatory Pre-Build Milestones &amp; Open Blockers</h2>
+      <p class="section-sub">We prove extraction and real DAX execution first before scaling across all modules.</p>
+
+      <div class="grid grid-3" style="margin-bottom: 18px;">
+        <div class="card">
+          <h3><span class="badge b-blue">Milestone 1</span> PBIX Extraction Spike</h3>
+          <p class="muted">Test <code>pbixExtractor.py</code> + <code>reportExtractor.py</code> on <strong>10-30 real student .pbix files</strong> (Import, DirectQuery, Composite, Live, legacy &amp; PBIR).</p>
+          <p class="muted"><strong>Exit Gate:</strong> Documented coverage report (M code, calculated columns, Mark as Date Table, visuals, memory &amp; runtime).</p>
+        </div>
+        <div class="card">
+          <h3><span class="badge b-blue">Milestone 2</span> DAX Execution PoC</h3>
+          <p class="muted">Prove full lifecycle: isolated workspace -&gt; import PBIX -&gt; model ID -&gt; Execute Queries / XMLA / Local AS -&gt; RLS viewer-role check -&gt; cleanup &amp; cost.</p>
+          <p class="muted"><strong>Exit Gate:</strong> Working A05, A06 time intelligence, and A08 RLS execution results.</p>
+        </div>
+        <div class="card">
+          <h3><span class="badge b-green">Milestone 3</span> Module 5 End-to-End</h3>
+          <p class="muted">Grade A05 end-to-end: extraction -&gt; Reference Pack -&gt; test grid -&gt; deterministic marks -&gt; grounded AI feedback -&gt; LMS Review &amp; Publish.</p>
+          <p class="muted"><strong>Exit Gate:</strong> Full traceability from <code>REQ_A05</code> to facilitator UI.</p>
+        </div>
+      </div>
+
+      <div class="alert alert-warn">
+        <strong>4 Open Decisions Needed From Facilitator Team (Before Activating Affected Modules):</strong>
+        <ul class="clean">
+          <li><strong>1. Module 10 vs Capstone:</strong> Confirm whether Capstone is Module 10 or if a separate A10 assignment exists.</li>
+          <li><strong>2. Official Reference Packs (A02-A09):</strong> Official datasets, reference <code>.pbix</code> files, and expected outputs must be supplied (never invented).</li>
+          <li><strong>3. A07 <code>Gross_Profit</code> &amp; <code>Profit_Margin</code>:</strong> Undefined in curriculum — must be locked in the A07 starter/reference pack.</li>
+          <li><strong>4. Capstone Source Schema:</strong> Confirm whether Sales Transactions contains <code>Quantity</code>, <code>UnitPrice</code>, and <code>UnitCost</code> for <code>SUMX</code> checks.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- TAB 7: AFTER IMPLEMENTATION (LIVE BUILD) -->
+    <section id="tab-implemented" class="tab-panel">
+      <div class="alert alert-info" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46;">
+        <strong>Post-Implementation Live Walkthrough:</strong> Everything below reflects the actual code written, hardened, and verified across <code>central-evaluator</code> and <code>async-lms</code>. All 6 blueprint tabs before this remain unchanged for comparison.
+      </div>
+
+      <h2 class="section-title">1. End-to-End Evaluation Flow (What Happens Step by Step)</h2>
+      <p class="section-sub">From the moment a student submits a <code>.pbix</code> or Google Drive link until a facilitator publishes the final score.</p>
+
+      <div class="chain">
+        <span class="chain-node">1. Student Upload (25 MB) / Drive Link (100 MB)</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">2. LMS API &amp; S3 Presign</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">3. POST /evaluate + Rate Limit</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">4. BullMQ powerbi-evaluation Queue</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">5. submissionLoader + Redis Cache</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">6. Python Engine (pbix_extractor + powerbi_evaluator)</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">7. scoringContract.js (Option A)</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">8. DeepSeek Feedback (Locked Marks)</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">9. LMS Facilitator Review &amp; Publish Gate</span>
+      </div>
+
+      <h2 class="section-title" style="margin-top:20px;">2. Why Every API &amp; Engine Library Is Needed</h2>
+      <p class="section-sub">No single library can inspect data, execute DAX, download Drive folders, and write teacher feedback safely. Each component has one clear responsibility:</p>
+
+      <table style="margin-bottom:20px;">
+        <thead>
+          <tr>
+            <th>API / Library</th>
+            <th>Where It Runs</th>
+            <th>Why We Need It</th>
+            <th>What Happens If Missing / Restricted</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>PBIXRay (0.15.6) + Python zipfile</strong></td>
+            <td><code>pbix_extractor.py</code></td>
+            <td>Reads the binary <code>DataModel</code> (tables, columns, types, imported rows, relationships, calculated columns, DAX formulas, Power Query M, RLS roles) and unpacks <code>Report/Layout</code> / <code>PBIR</code> + <code>DataMashup</code> <strong>read-only</strong> without Power BI Desktop.</td>
+            <td>If <code>DataModel</code> is absent (e.g. Live Connection) or partial, report visuals are still graded and model checks become <code>UNABLE_TO_VERIFY</code> (pending).</td>
+          </tr>
+          <tr>
+            <td><strong>DuckDB (2.0.1) + Row Multiset Comparator</strong></td>
+            <td><code>pbix_extractor.py</code> / <code>powerbi_evaluator.py</code></td>
+            <td>Verifies actual loaded table output (row count, nulls, duplicates, and <strong>row-level cell values</strong> up to 5,000 rows) independently from M formula text, catching value swaps even when row/null counts match.</td>
+            <td>If output table is not loaded (<code>Enable Load</code> off) or unreadable, returns <code>UNABLE_TO_VERIFY</code> instead of passing on M text alone.</td>
+          </tr>
+          <tr>
+            <td><strong>Power BI Service Execute Queries REST API</strong></td>
+            <td><code>dax_execution_adapter.py</code></td>
+            <td><code>PBIXRay</code> only extracts DAX text; it cannot evaluate filter contexts or Time Intelligence. Importing into an isolated workspace (<code>eval_tmp_&lt;ts&gt;_&lt;uuid&gt;.pbix</code>) lets Power BI calculate measures across Company/Region/Product/Time contexts, then deletes the temp dataset.</td>
+            <td>When <code>POWERBI_TENANT_ID</code> / workspace env vars are missing, or <strong>RLS is active</strong> (Service Principal restriction), returns <code>UNABLE_TO_VERIFY</code> (pending) — never a fake 0.</td>
+          </tr>
+          <tr>
+            <td><strong>Google Drive REST API v3</strong></td>
+            <td><code>submissionLoader.js</code></td>
+            <td>Lists Drive folders, handles <code>resourcekey</code> links, selects matching/newest <code>.pbix</code> + up to 10 screenshots (<code>.png/.jpg/.jpeg</code>), captures SHA-256 + <code>modifiedTime</code> snapshot at submission time so post-deadline edits cannot slip in.</td>
+            <td>Private links / HTML interstitials return <code>LINK_NOT_ACCESSIBLE</code> (<code>marks = null</code>) with clear sharing instructions instead of a silent 0.</td>
+          </tr>
+          <tr>
+            <td><strong>AWS S3 Presigned URLs</strong></td>
+            <td><code>evaluation.controller.js</code></td>
+            <td>Generates short-lived signed download URLs for direct student <code>.pbix</code> uploads stored in private S3 buckets so <code>central-evaluator</code> can stream them securely.</td>
+            <td>Missing/inaccessible S3 objects fail cleanly with <code>MISSING_FILE</code> / <code>LINK_NOT_ACCESSIBLE</code> (<code>marks = null</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>DeepSeek LLM API (Option A)</strong></td>
+            <td><code>aiFeedback.js</code></td>
+            <td>Converts locked engine evidence (exact table/measure/visual findings) into plain-English teacher explanations, strengths, and next-step fixes.</td>
+            <td><strong>Cannot alter numeric marks.</strong> If LLM fails or returns invalid JSON, deterministic fallback feedback is built directly from engine findings.</td>
+          </tr>
+          <tr>
+            <td><strong>Redis + BullMQ (5.76.8)</strong></td>
+            <td><code>powerbiWorker.js</code> / <code>evaluationCache.js</code></td>
+            <td>Queues jobs smoothly (`concurrency: 2..3`, `limiter: 20 jobs / 5s`, `withTimeout: 180s`, `attempts: 2`) and caches non-provisional deterministic results by versioned SHA-256 fingerprint for 7 days.</td>
+            <td>Provisional (<code>pending_marks &gt; 0</code>) and error results are never cached as final grades; re-evaluations bypass cache via <code>skipCache / reEvaluate</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 class="section-title">3. How Edge Cases &amp; Security Are Handled</h2>
+      <div class="grid grid-2" style="margin-bottom:20px;">
+        <div class="card">
+          <h3><span class="badge b-blue">Security &amp; Intake</span> File, Link &amp; Archive Guards</h3>
+          <ul class="clean">
+            <li><strong>SSRF Defense:</strong> Manual redirect loop (max 8 hops, 60s timeout) runs <code>assertSafeUrl()</code> on every hop, blocking private/loopback/metadata IPs and <code>file://</code> / <code>ftp://</code> schemes.</li>
+            <li><strong>ZIP-Bomb &amp; Traversal Protection:</strong> Rejects archives &gt; <code>100 MB</code>, uncompressed &gt; <code>300 MB</code>, compression ratio &gt; <code>100:1</code> (including nested <code>DataMashup</code> ZIPs up to <code>50 MB</code>), <code>..</code> / <code>/</code> paths, and non-PBIX ZIPs (e.g. <code>.docx</code>).</li>
+            <li><strong>Early Non-Zero Gates:</strong> <code>.pbit</code> / <code>.xlsx</code> / <code>.pdf</code> / <code>.pbip</code> -&gt; <code>WRONG_FORMAT</code>; HTML login pages -&gt; <code>LINK_NOT_ACCESSIBLE</code>; corrupted files -&gt; <code>INVALID_FILE</code> (all return <code>marks = null</code>).</li>
+            <li><strong>Upload Limits:</strong> Browser uploads cap at <strong>25 MB</strong> (safe for Express memory buffer), while Drive/S3 links allow up to <strong>100 MB</strong>.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3><span class="badge b-green">Accuracy &amp; Scale</span> Scoring, PQ, Cache &amp; Cleanup</h3>
+          <ul class="clean">
+            <li><strong>Criterion Aggregation Policies:</strong> Supports <code>threshold_tier</code> (e.g. 17/18 pass -&gt; 80% instead of 10%), <code>weighted_assertions</code>, <code>all_or_nothing</code>, and <code>worst_level</code> — preserving <code>UNABLE_TO_VERIFY</code> outside the denominator (never rescaled to 100).</li>
+            <li><strong>Power Query Output Check:</strong> Separates M formula presence from loaded table rows — catches value swaps (same row/null counts, wrong cell values) and flags unloaded tables as pending.</li>
+            <li><strong>Orphan Dataset Sweep:</strong> Unique <code>eval_tmp_&lt;epoch&gt;_&lt;uuid&gt;.pbix</code> naming prevents concurrent collisions, and <code>cleanup_orphaned_datasets(15m)</code> sweeps crashed leftovers.</li>
+            <li><strong>Hardened Cache Key:</strong> Hashes PBIX SHA-256, <code>screenshotHashes</code>, answer fields, rubric, test cases, and all 6 engine/contract/reference versions.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2 class="section-title">4. Implemented Files &amp; Verified Status</h2>
+      <div class="grid grid-2">
+        <div class="card">
+          <h3><span class="badge b-green">central-evaluator</span> Core Files</h3>
+          <ul class="clean">
+            <li><code>evaluators/powerbi/engine/pbix_extractor.py</code></li>
+            <li><code>evaluators/powerbi/engine/dax_execution_adapter.py</code></li>
+            <li><code>evaluators/powerbi/engine/powerbi_evaluator.py</code></li>
+            <li><code>evaluators/powerbi/submissionLoader.js</code></li>
+            <li><code>evaluators/powerbi/scoringContract.js</code></li>
+            <li><code>evaluators/powerbi/aiFeedback.js</code></li>
+            <li><code>evaluators/powerbi/evaluatorService.js</code></li>
+            <li><code>workers/powerbiWorker.js</code> + <code>config/queueManager.js</code></li>
+            <li><code>controller/evaluatorController.js</code> + <code>router/evaluationRouter.js</code></li>
+            <li><code>evaluators/powerbi/tests/test_powerbi_evaluator.mjs</code> (<strong>8/8 assertions passed</strong>)</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3><span class="badge b-green">async-lms</span> LMS &amp; UI Integration</h3>
+          <ul class="clean">
+            <li><code>backend/controllers/evaluation.controller.js</code> (<code>POWERBI</code> registration, shared rubric/manifest formatter, pending metadata persistence, notification guard for null/provisional grades)</li>
+            <li><code>backend/routes/student.routes.js</code> &amp; <code>collegeAssignment.routes.js</code> (<code>.pbix</code> allowed, 25 MB limit aligned)</li>
+            <li><code>frontend/src/pages/dashboard/student/AssignmentView.tsx</code>, <code>CapstoneView.tsx</code>, <code>CollegeAssignmentView.tsx</code> (<code>.pbix</code> upload accept)</li>
+            <li><code>frontend/src/pages/dashboard/facilitator/StudentEvaluationDetails.tsx</code> (<code>POWERBI</code> badge &amp; keyword routing)</li>
+            <li><strong>Verified:</strong> <code>py_compile</code>, <code>node --check</code>, <code>test_powerbi_evaluator.mjs</code>, and <code>vite build</code> all passed with exit code <code>0</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Pipeline stages data
+    const STAGES = [
+      {
+        num: "Stage 1", name: "Submission Gateway", short: "Direct .pbix / Drive snapshot + SHA-256",
+        input: "Direct .pbix upload OR Google Drive file/folder link + optional screenshots + answer fields + Capstone PDF/DOCX.",
+        does: [
+          "Uses Google Drive API to inspect metadata, handle resource keys, and snapshot .pbix + up to 10 screenshots at submission time.",
+          "Computes SHA-256 hash and records original modified timestamp so later edits don't silently alter graded work.",
+          "Stops early on private links, missing .pbix, wrong format (.pbit/.xlsx/.pdf), or corrupted files — returning a clear status, never 0."
+        ],
+        output: "Immutable submission manifest (submission_id, attempt_number, files[], screenshots[], answer_fields{})."
+      },
+      {
+        num: "Stage 2", name: "PBIX Extraction", short: "PBIXRay + DataMashup + Report Adapters",
+        input: "Snapshotted .pbix file inside sandboxed temp directory (ZIP-bomb & path-traversal protected).",
+        does: [
+          "Detects storage mode (Import, DirectQuery, Composite, Live Connection) and Desktop version.",
+          "PBIXRay extracts DataModel tables, column types, imported rows, relationships, calculated columns, DAX source, M code, and RLS roles.",
+          "Separate report adapters parse PBIX legacy layout, PBIR-Legacy (report.json), or PBIR folder definitions without assuming PBIR exists in .pbix."
+        ],
+        output: "Raw extracted model, Power Query, and report JSON artifacts (or partial extraction if one part is unreadable)."
+      },
+      {
+        num: "Stage 3", name: "Evidence Normalization", short: "Unified schema + student vs reference isolation",
+        input: "Raw extractor outputs from PBIXRay, DuckDB, and reportExtractor.py.",
+        does: [
+          "Assigns stable evidence_id (e.g. EV_A05_DAX_001), extractor version, and source provenance.",
+          "Strictly isolates student_pbix evidence from reference_pbix evidence so reference rows can never contaminate student scores.",
+          "Marks extraction as EXTRACTED only — never assumes extracted formula == passing test."
+        ],
+        output: "Normalized Evidence Registry JSON consumed by all downstream validators."
+      },
+      {
+        num: "Stage 4", name: "Plan & Reference Resolver", short: "Two-stage Reference Pack + Capability check",
+        input: "Assignment manifest, approved Reference Pack, and Capability Registry.",
+        does: [
+          "Loads facilitator-approved Reference Pack (validated against official dataset, never blindly trusted from a raw reference .pbix).",
+          "Validates rubric-to-test traceability (every automatic criterion has test_case_ids; no orphan tests).",
+          "Checks Capability Registry: unsupported validators route to UNABLE_TO_VERIFY instead of failing."
+        ],
+        output: "Deterministic Evaluation Plan (required extractors, test grid, assertions, accepted alternatives)."
+      },
+      {
+        num: "Stage 5", name: "4 Parallel Validators", short: "Data/PQ, Model, DAX Execution, Report",
+        input: "Normalized Student Evidence + Approved Reference Evidence + Evaluation Plan.",
+        does: [
+          "Data & Power Query: M Structural Validator (steps/columns) + M Output Validator (actual table rows, nulls, duplicates, types via DuckDB).",
+          "Model Validator: Relationships, star schema, active/inactive dates, Mark as Date Table, RLS definitions, cascading root-cause tagging.",
+          "DAX Engine: SemanticModelProvisioner imports model -> executes multi-context test grid (+/-0.01 / 0.01% tol, BLANK != 0) -> cleans up.",
+          "Report Validator: Static JSON checks (visuals, bindings, slicers, drill-through) + Functional checks (interactions / screenshots)."
+        ],
+        output: "Assertion-level pass/fail/pending records linked to evidence_ids."
+      },
+      {
+        num: "Stage 6", name: "Deterministic Scoring", short: "7 result levels, caps, exact pending math",
+        input: "Assertion results + Rubric criteria + Batch Not-Applicable policy.",
+        does: [
+          "Assigns one of 7 levels per criterion: 100%, 80%, 50%, 10%, 0%, PENDING (Unable to verify), or N/A.",
+          "Applies assignment-specific technique caps (e.g. 50% if cleaned in Excel instead of Power Query; 80% for SUM instead of SUMX in Capstone).",
+          "Enforces single-penalty rule and stores original_max, adjusted_max, awarded_marks, and pending_marks separately (never rescaled)."
+        ],
+        output: "Locked numerical score + per-criterion breakdown (final_score === sum(awarded_marks))."
+      },
+      {
+        num: "Stage 7", name: "AI Feedback & Review", short: "Option A: AI explains; proposes subjective levels",
+        input: "Locked criterion scores, observed vs expected evidence, student SQL/DAX/M & screenshots.",
+        does: [
+          "Generates specific, actionable explanations naming exact table, column, measure, or visual and how to fix mistakes.",
+          "For Dashboard Design & Executive Summary, AI only proposes a level + rationale; criterion stays PENDING until facilitator confirms.",
+          "AI cannot alter any deterministic numerical score or invent expected values."
+        ],
+        output: "Structured feedback JSON + provisional/final review payload."
+      },
+      {
+        num: "Stage 8", name: "async-lms Publish Gate", short: "Facilitator Review -> Publish to Student",
+        input: "Webhook payload delivered to async-lms evaluation_results.",
+        does: [
+          "Routes submissions with PENDING items, AI-assessed criteria, integrity flags, or borderline scores (+/-3 of pass mark) to Facilitator Review.",
+          "Students see 'Submitted — Under Review' (or previous published snapshot during re-evaluation) until Facilitator clicks Publish.",
+          "Displays honest provisional scores (e.g. '61 awarded, 6 pending, out of 100') when applicable."
+        ],
+        output: "Published student report + facilitator cohort analytics."
+      }
+    ];
+
+    const pipeWrap = document.getElementById('pipeline-buttons');
+    const pipeDetail = document.getElementById('pipeline-detail');
+    function renderStage(idx) {
+      const s = STAGES[idx];
+      document.querySelectorAll('.stage-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+      pipeDetail.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h3 style="margin:0;font-size:17px;">${s.num}: ${s.name}</h3>
+          <span class="badge b-blue">${s.short}</span>
+        </div>
+        <div class="detail-grid">
+          <div class="mini-box">
+            <h4>Input Contract</h4>
+            <p style="margin:0;font-size:13px;">${s.input}</p>
+          </div>
+          <div class="mini-box">
+            <h4>What Happens Here</h4>
+            <ul class="clean">${s.does.map(d => `<li>${d}</li>`).join('')}</ul>
+          </div>
+          <div class="mini-box">
+            <h4>Output Contract</h4>
+            <p style="margin:0;font-size:13px;">${s.output}</p>
+          </div>
+        </div>
+      `;
+    }
+    STAGES.forEach((s, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'stage-btn' + (idx === 0 ? ' active' : '');
+      btn.innerHTML = `<div class="stage-num">${s.num}</div><div class="stage-name">${s.name}</div><div class="stage-short">${s.short}</div>`;
+      btn.onclick = () => renderStage(idx);
+      pipeWrap.appendChild(btn);
+    });
+    renderStage(0);
+
+    // Tools data
+    const TOOLS = [
+      {
+        name: "PBIXRay (Python, MIT)",
+        badge: "Model & Data Extractor",
+        why: "Reads .pbix DataModel, tables, column types, imported rows, relationships, DAX source, M code, and RLS roles without Power BI Desktop.",
+        cannot: "Does NOT execute DAX or M; does NOT parse report visuals/pages; .pbix/.abf/.xlsx only (no .pbit/.pbip).",
+        fit: "Primary read-only model/data extractor in pbixExtractor.py (use on-disk streaming for large models)."
+      },
+      {
+        name: "DuckDB pbix Extension",
+        badge: "Tabular SQL Comparator",
+        why: "Runs fast SQL comparisons over extracted PBIX tables (row counts, duplicates, nulls, type checks) without copying huge tables in pandas.",
+        cannot: "Shares PBIXRay extraction core; not an independent model validator and cannot run DAX.",
+        fit: "Used inside dataInspector.py and powerQueryEvaluator.py (M Output Validator)."
+      },
+      {
+        name: "Custom reportExtractor.py",
+        badge: "4 Format Adapters",
+        why: "Separately parses PBIX legacy layout, PBIR-Legacy (report.json), PBIR folders, and Service Report Definitions into one normalized visual model.",
+        cannot: "Static JSON cannot prove runtime slicer interaction or visual rendering quality on its own.",
+        fit: "Paired with functionalReportTester.py / screenshots / Export to File API."
+      },
+      {
+        name: "DAX Provisioning + Execution Adapter",
+        badge: "Critical PoC Gate",
+        why: "Imports local student .pbix into an isolated test workspace, retrieves semantic model ID, executes multi-context DAX test grids & RLS viewer checks, and cleans up.",
+        cannot: "Execute Queries API has 100k row / 15MB / 120 rpm limits; service principals cannot impersonate RLS without viewer/effective-identity setup.",
+        fit: "Milestone 2 benchmarks Execute Queries API vs XMLA vs Local AS before full build."
+      },
+      {
+        name: "Google Drive API",
+        badge: "Submission Snapshotter",
+        why: "Reads folder contents, handles link resource keys, downloads .pbix + up to 10 screenshots at submission time with SHA-256 + modifiedTime.",
+        cannot: "Cannot bypass private links without Viewer or evaluator-account sharing.",
+        fit: "Runs in submissionLoader.js before any grading starts."
+      },
+      {
+        name: "DeepSeek AI (Option A)",
+        badge: "Grounded Teacher Feedback",
+        why: "Turns locked engine evidence into specific, actionable feedback and drafts Design (A07/Capstone) & Executive Summary assessments.",
+        cannot: "NEVER sets, inflates, or deducts deterministic marks; AI subjective levels stay PENDING until facilitator confirms.",
+        fit: "Runs in aiFeedback.js after scoringContract.js locks deterministic marks."
+      }
+    ];
+    const toolsGrid = document.getElementById('tools-grid');
+    TOOLS.forEach(t => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <h3>${t.name} <span class="badge b-blue">${t.badge}</span></h3>
+        <p style="margin:6px 0;font-size:13px;"><strong>Why we use it:</strong> ${t.why}</p>
+        <p style="margin:6px 0;font-size:13px;"><strong>What it cannot do:</strong> ${t.cannot}</p>
+        <p style="margin:6px 0 0;font-size:13px;color:var(--muted);"><strong>Where it fits:</strong> ${t.fit}</p>
+      `;
+      toolsGrid.appendChild(card);
+    });
+
+    // Folder tree data
+    const FILES = [
+      { path: "central-evaluator/workers/powerbiWorker.js", desc: "BullMQ async worker consuming Power BI evaluation jobs with timeouts, retries, and cleanup." },
+      { path: "central-evaluator/evaluators/powerbi/submissionLoader.js", desc: "Handles Direct .pbix upload, Google Drive file/folder snapshots, SHA-256, short-answer fields, and Capstone PDF/DOCX." },
+      { path: "central-evaluator/evaluators/powerbi/evaluatorService.js", desc: "Node.js orchestrator calling Python extraction/validation, scoringContract.js, aiFeedback.js, and webhook delivery." },
+      { path: "central-evaluator/evaluators/powerbi/scoringContract.js", desc: "Enforces 7 result levels (100/80/50/10/0/PENDING/N/A), technique caps, single-penalty rule, and non-rescaled pending math." },
+      { path: "central-evaluator/evaluators/powerbi/aiFeedback.js", desc: "Generates grounded teacher explanations from locked scores + evidence, and drafts Design/Summary judgements for facilitator approval." },
+      { path: "central-evaluator/evaluators/powerbi/engine/pbixExtractor.py", desc: "Sandboxed ZIP unpacking + PBIXRay + DataMashup extraction + storage mode detection (Import/DirectQuery/Live)." },
+      { path: "central-evaluator/evaluators/powerbi/engine/reportExtractor.py", desc: "Separate adapters for PBIX Legacy Layout, PBIR-Legacy (report.json), PBIR folders, and Service Report Definitions." },
+      { path: "central-evaluator/evaluators/powerbi/engine/evidenceNormalizer.py", desc: "Normalizes all extracted facts into the Evidence Registry with provenance (student_pbix vs reference_pbix)." },
+      { path: "central-evaluator/evaluators/powerbi/engine/dataInspector.py", desc: "DuckDB + pandas comparison of imported table rows, nulls, duplicates, key uniqueness, and column types." },
+      { path: "central-evaluator/evaluators/powerbi/engine/powerQueryEvaluator.py", desc: "Split into M Structural Validator (steps/columns) and M Output Validator (actual table output)." },
+      { path: "central-evaluator/evaluators/powerbi/engine/modelEvaluator.py", desc: "Validates relationships, star schema, active/inactive dates, Mark as Date Table, RLS definitions, and cascading errors." },
+      { path: "central-evaluator/evaluators/powerbi/engine/semanticModelProvisioner.py", desc: "Imports student .pbix into isolated test workspace, retrieves model ID, and cleans up temporary models." },
+      { path: "central-evaluator/evaluators/powerbi/engine/daxExecutionAdapter.py", desc: "Executes DAX test grids & RLS viewer checks through Execute Queries / XMLA / Local AS (returns UNABLE_TO_VERIFY if unsupported)." },
+      { path: "central-evaluator/evaluators/powerbi/engine/daxEvaluator.py", desc: "Runs DAX structural technique checks (SUMX, VAR, DIVIDE, ALL, etc.) + assertion-level tolerance checks (+/-0.01 / 0.01%)." },
+      { path: "central-evaluator/evaluators/powerbi/engine/reportEvaluator.py", desc: "Static Report Validator checking visual types, field bindings, slicers, conditional formatting, and drill-through config." },
+      { path: "central-evaluator/evaluators/powerbi/engine/functionalReportTester.py", desc: "Functional Report Validator verifying interactions, rendering (Export to File), or routing to screenshot/facilitator review." },
+      { path: "central-evaluator/evaluators/powerbi/engine/referencePackManager.py", desc: "Two-stage Reference Pack builder: extracts reference .pbix -> validates against official data -> requires facilitator approval." },
+      { path: "central-evaluator/evaluators/powerbi/engine/assignmentManifestValidator.py", desc: "Blocks publishing if automatic criteria lack test_case_ids, assertions lack evidence, or reference pack is unapproved." },
+      { path: "central-evaluator/evaluators/powerbi/engine/evaluationPlanBuilder.py", desc: "Selects required extractors, validators, and capability checks from the approved manifest." },
+      { path: "central-evaluator/evaluators/powerbi/engine/evaluationReconciler.py", desc: "Verifies scoring invariants (no double counting, pending != 0, sum matches) before publishing to async-lms." },
+      { path: "async-lms/backend/controllers/evaluation.controller.js", desc: "Registers POWERBI evaluator, handles provisional pending scores, batch Not-Applicable redistribution, and Facilitator Review & Publish Gate." }
+    ];
+    const treeEl = document.getElementById('folder-tree');
+    const detailEl = document.getElementById('folder-detail');
+    FILES.forEach((f, idx) => {
+      const span = document.createElement('span');
+      span.className = 'tree-item' + (idx === 0 ? ' active' : '');
+      span.textContent = f.path;
+      span.onclick = () => {
+        document.querySelectorAll('.tree-item').forEach(el => el.classList.remove('active'));
+        span.classList.add('active');
+        detailEl.innerHTML = `<h3><code>${f.path}</code></h3><p style="font-size:14px;margin-top:10px;">${f.desc}</p>`;
+      };
+      treeEl.appendChild(span);
+    });
+    detailEl.innerHTML = `<h3><code>${FILES[0].path}</code></h3><p style="font-size:14px;margin-top:10px;">${FILES[0].desc}</p>`;
+  </script>
+</body>
+</html>
