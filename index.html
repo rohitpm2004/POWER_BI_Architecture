@@ -166,7 +166,8 @@
       <button class="tab-btn" data-tab="folders">4. Folder Structure</button>
       <button class="tab-btn" data-tab="rubric">5. Rubrics, Tests &amp; Scoring</button>
       <button class="tab-btn" data-tab="milestones">6. Milestones &amp; Open Blockers</button>
-      <button class="tab-btn" data-tab="implemented" style="border-color:#a7f3d0;color:#059669;">After Implementation (Live Build)</button>
+      <button class="tab-btn" data-tab="implemented" style="border-color:#a7f3d0;color:#059669;">7. After Implementation (Live Build)</button>
+      <button class="tab-btn" data-tab="authoring" style="border-color:#bfdbfe;color:#1d4ed8;">8. Assignment, Rubric &amp; Test Guide</button>
     </nav>
   </div>
 
@@ -380,7 +381,7 @@
       <p class="section-sub">From the moment a student submits a <code>.pbix</code> or Google Drive link until a facilitator publishes the final score.</p>
 
       <div class="chain">
-        <span class="chain-node">1. Student Upload (25 MB) / Drive Link (100 MB)</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">1. Student Upload (100 MB) / Drive Link (100 MB)</span><span class="chain-arrow">-&gt;</span>
         <span class="chain-node">2. LMS API &amp; S3 Presign</span><span class="chain-arrow">-&gt;</span>
         <span class="chain-node">3. POST /evaluate + Rate Limit</span><span class="chain-arrow">-&gt;</span>
         <span class="chain-node">4. BullMQ powerbi-evaluation Queue</span><span class="chain-arrow">-&gt;</span>
@@ -423,6 +424,12 @@
             <td>When <code>POWERBI_TENANT_ID</code> / workspace env vars are missing, or <strong>RLS is active</strong> (Service Principal restriction), returns <code>UNABLE_TO_VERIFY</code> (pending) — never a fake 0.</td>
           </tr>
           <tr>
+            <td><strong>Python AST DAX Evaluator</strong></td>
+            <td><code>dax_pattern_evaluator.py</code></td>
+            <td>Safe fallback evaluating student DAX ASTs (<code>SUM</code>, <code>SUMX</code>, <code>AVERAGEX</code>, <code>DISTINCTCOUNT</code>, <code>VALUES</code>, <code>DISTINCT</code>, <code>DIVIDE</code>, <code>CALCULATE</code>, <code>ALL</code>, <code>REMOVEFILTERS</code>, <code>KEEPFILTERS</code>, <code>DATESYTD/QTD/MTD</code>, <code>SAMEPERIODLASTYEAR</code>, <code>DATEADD</code>, <code>VAR/RETURN</code>) across relationships &amp; filter contexts when Azure Service creds are absent.</td>
+            <td>Any unsupported DAX construct raises <code>UnsupportedDaxError</code> and routes cleanly to <code>UNABLE_TO_VERIFY</code> (Pending).</td>
+          </tr>
+          <tr>
             <td><strong>Google Drive REST API v3</strong></td>
             <td><code>submissionLoader.js</code></td>
             <td>Lists Drive folders, handles <code>resourcekey</code> links, selects matching/newest <code>.pbix</code> + up to 10 screenshots (<code>.png/.jpg/.jpeg</code>), captures SHA-256 + <code>modifiedTime</code> snapshot at submission time so post-deadline edits cannot slip in.</td>
@@ -441,6 +448,24 @@
             <td><strong>Cannot alter numeric marks.</strong> If LLM fails or returns invalid JSON, deterministic fallback feedback is built directly from engine findings.</td>
           </tr>
           <tr>
+            <td><strong>Pillow + Page Matcher + <code>deepseek-flash</code> Vision AI</strong></td>
+            <td><code>visual_evidence_evaluator.py</code> / <code>powerbi_evaluator.py</code></td>
+            <td>Verifies PNG/JPEG magic bytes, dimensions, blank/solid images, duplicate SHA-256s, matches screenshots to PBIX pages, and calls <code>build_deepseek_vision_fn()</code> (<code>deepseek-flash</code>, <code>reasoning_effort: "low"</code>) using your existing API key (PII/PBIX stripped).</td>
+            <td>Missing screenshots return <code>UNABLE_TO_VERIFY</code> (pending facilitator review); corrupt/blank/mismatched or AI-drafted outputs stay <code>UNABLE_TO_VERIFY</code> until facilitator confirms.</td>
+          </tr>
+          <tr>
+            <td><strong>PyMuPDF (fitz) + python-docx + LibreOffice</strong></td>
+            <td><code>executive_summary_evaluator.py</code></td>
+            <td>Extracts Executive Summary PDF page-by-page (detecting scanned pages) and DOCX text/tables, checks 1-page + insights/recommendations structure, and verifies numerical claims deterministically within <code>&plusmn;2%</code>.</td>
+            <td>Scanned PDFs or missing LibreOffice DOCX page-count renderers return <code>UNABLE_TO_VERIFY</code> instead of guessing page counts or numbers.</td>
+          </tr>
+          <tr>
+            <td><strong>Static RLS Simulator</strong></td>
+            <td><code>rls_simulator.py</code></td>
+            <td>Safely parses static DAX predicates (no <code>eval()</code>), distinguishes <code>SecurityFilteringBehavior</code> from ordinary <code>CrossFilteringBehavior</code>, supports multi-role unions, and computes visible fact rows/totals (<code>STATIC_SIMULATION_VERIFIED</code>).</td>
+            <td>Dynamic expressions (<code>USERNAME()</code> / <code>USERPRINCIPALNAME()</code>) or ambiguous paths return <code>UNABLE_TO_VERIFY</code>.</td>
+          </tr>
+          <tr>
             <td><strong>Redis + BullMQ (5.76.8)</strong></td>
             <td><code>powerbiWorker.js</code> / <code>evaluationCache.js</code></td>
             <td>Queues jobs smoothly (`concurrency: 2..3`, `limiter: 20 jobs / 5s`, `withTimeout: 180s`, `attempts: 2`) and caches non-provisional deterministic results by versioned SHA-256 fingerprint for 7 days.</td>
@@ -457,7 +482,7 @@
             <li><strong>SSRF Defense:</strong> Manual redirect loop (max 8 hops, 60s timeout) runs <code>assertSafeUrl()</code> on every hop, blocking private/loopback/metadata IPs and <code>file://</code> / <code>ftp://</code> schemes.</li>
             <li><strong>ZIP-Bomb &amp; Traversal Protection:</strong> Rejects archives &gt; <code>100 MB</code>, uncompressed &gt; <code>300 MB</code>, compression ratio &gt; <code>100:1</code> (including nested <code>DataMashup</code> ZIPs up to <code>50 MB</code>), <code>..</code> / <code>/</code> paths, and non-PBIX ZIPs (e.g. <code>.docx</code>).</li>
             <li><strong>Early Non-Zero Gates:</strong> <code>.pbit</code> / <code>.xlsx</code> / <code>.pdf</code> / <code>.pbip</code> -&gt; <code>WRONG_FORMAT</code>; HTML login pages -&gt; <code>LINK_NOT_ACCESSIBLE</code>; corrupted files -&gt; <code>INVALID_FILE</code> (all return <code>marks = null</code>).</li>
-            <li><strong>Upload Limits:</strong> Browser uploads cap at <strong>25 MB</strong> (safe for Express memory buffer), while Drive/S3 links allow up to <strong>100 MB</strong>.</li>
+            <li><strong>Upload Limits &amp; Publish Gate:</strong> Direct browser uploads &amp; Drive/S3 links both support up to <strong>100 MB</strong>; <code>publishEvaluationResults</code> separates <code>FINAL</code> from <code>PROVISIONAL</code> and blocks unreviewed provisional results.</li>
           </ul>
         </div>
 
@@ -465,7 +490,7 @@
           <h3><span class="badge b-green">Accuracy &amp; Scale</span> Scoring, PQ, Cache &amp; Cleanup</h3>
           <ul class="clean">
             <li><strong>Criterion Aggregation Policies:</strong> Supports <code>threshold_tier</code> (e.g. 17/18 pass -&gt; 80% instead of 10%), <code>weighted_assertions</code>, <code>all_or_nothing</code>, and <code>worst_level</code> — preserving <code>UNABLE_TO_VERIFY</code> outside the denominator (never rescaled to 100).</li>
-            <li><strong>Power Query Output Check:</strong> Separates M formula presence from loaded table rows — catches value swaps (same row/null counts, wrong cell values) and flags unloaded tables as pending.</li>
+            <li><strong>Power Query Output &amp; Per-Table Scoping:</strong> Scopes <code>requiredMTokens</code> to the target <code>tableName</code> query (never letting an unrelated query like <code>Sheet1</code> pass <code>transactions</code> checks), separates M presence from loaded table rows, and catches value swaps.</li>
             <li><strong>Orphan Dataset Sweep:</strong> Unique <code>eval_tmp_&lt;epoch&gt;_&lt;uuid&gt;.pbix</code> naming prevents concurrent collisions, and <code>cleanup_orphaned_datasets(15m)</code> sweeps crashed leftovers.</li>
             <li><strong>Hardened Cache Key:</strong> Hashes PBIX SHA-256, <code>screenshotHashes</code>, answer fields, rubric, test cases, and all 6 engine/contract/reference versions.</li>
           </ul>
@@ -478,27 +503,200 @@
           <h3><span class="badge b-green">central-evaluator</span> Core Files</h3>
           <ul class="clean">
             <li><code>evaluators/powerbi/engine/pbix_extractor.py</code></li>
+            <li><code>evaluators/powerbi/engine/manifest_governance.py</code> (Capabilities, Validator, Reference Pack, Plan, Reconciler)</li>
+            <li><code>evaluators/powerbi/engine/rls_simulator.py</code> (Static RLS Filter-Propagation Simulator)</li>
+            <li><code>evaluators/powerbi/engine/data_comparator.py</code> (Full-table DuckDB <code>EXCEPT ALL</code> comparator)</li>
+            <li><code>evaluators/powerbi/engine/visual_evidence_evaluator.py</code> (Magic-byte + PBIX page match + Vision hook)</li>
+            <li><code>evaluators/powerbi/engine/executive_summary_evaluator.py</code> (PDF/DOCX + <code>&plusmn;2%</code> numeric verifier)</li>
+            <li><code>evaluators/powerbi/engine/dax_pattern_evaluator.py</code> (Restricted Python AST DAX Evaluator fallback)</li>
             <li><code>evaluators/powerbi/engine/dax_execution_adapter.py</code></li>
             <li><code>evaluators/powerbi/engine/powerbi_evaluator.py</code></li>
-            <li><code>evaluators/powerbi/submissionLoader.js</code></li>
-            <li><code>evaluators/powerbi/scoringContract.js</code></li>
-            <li><code>evaluators/powerbi/aiFeedback.js</code></li>
-            <li><code>evaluators/powerbi/evaluatorService.js</code></li>
-            <li><code>workers/powerbiWorker.js</code> + <code>config/queueManager.js</code></li>
-            <li><code>controller/evaluatorController.js</code> + <code>router/evaluationRouter.js</code></li>
-            <li><code>evaluators/powerbi/tests/test_powerbi_evaluator.mjs</code> (<strong>8/8 assertions passed</strong>)</li>
+            <li><code>evaluators/powerbi/submissionLoader.js</code>, <code>scoringContract.js</code> (4 aggregation policies + assertion-level dependency causal chains), <code>aiFeedback.js</code>, <code>evaluatorService.js</code></li>
+            <li><code>workers/powerbiWorker.js</code> + <code>config/queueManager.js</code> + <code>controller/evaluatorController.js</code> + <code>router/evaluationRouter.js</code></li>
+            <li><code>tests/test_powerbi_evaluator.mjs</code> (<strong>11/11 assertions passed</strong>) + <code>tests/test_rls_docs_vision_duckdb.py</code> (<strong>7/7 hardening suites passed</strong>)</li>
+            <li><code>submissionLoader.js</code> (GitHub <code>/blob/</code>, <code>/blame/</code>, <code>/raw/</code> -&gt; <code>raw.githubusercontent.com</code> auto-resolution + Google Sheets/Docs -&gt; <code>WRONG_FORMAT</code> + Service Account JWT)</li>
+            <li><code>aiFeedback.js</code> (<code>DEEPSEEK_API_KEY || OPENAI_API_KEY</code> SQL-grade teacher explanations + <code>cited_evidence_ids</code> guard)</li>
           </ul>
         </div>
         <div class="card">
           <h3><span class="badge b-green">async-lms</span> LMS &amp; UI Integration</h3>
           <ul class="clean">
-            <li><code>backend/controllers/evaluation.controller.js</code> (<code>POWERBI</code> registration, shared rubric/manifest formatter, pending metadata persistence, notification guard for null/provisional grades)</li>
-            <li><code>backend/routes/student.routes.js</code> &amp; <code>collegeAssignment.routes.js</code> (<code>.pbix</code> allowed, 25 MB limit aligned)</li>
-            <li><code>frontend/src/pages/dashboard/student/AssignmentView.tsx</code>, <code>CapstoneView.tsx</code>, <code>CollegeAssignmentView.tsx</code> (<code>.pbix</code> upload accept)</li>
-            <li><code>frontend/src/pages/dashboard/facilitator/StudentEvaluationDetails.tsx</code> (<code>POWERBI</code> badge &amp; keyword routing)</li>
-            <li><strong>Verified:</strong> <code>py_compile</code>, <code>node --check</code>, <code>test_powerbi_evaluator.mjs</code>, and <code>vite build</code> all passed with exit code <code>0</code>.</li>
+            <li><code>backend/controllers/evaluation.controller.js</code> (<code>POWERBI</code> registration, mandatory Evaluator Type gate, Power BI <code>referenceDocUrl</code> View-access verification via <code>probeUrlAccess()</code> + <code>referencePack</code> embedding, SQL &amp; Power BI <code>criterion_id</code> binding, <code>PROVISIONAL</code> vs <code>FINAL</code> publish guard)</li>
+            <li><code>backend/routes/student.routes.js</code> &amp; <code>collegeAssignment.routes.js</code> (<code>.pbix</code> allowed, aligned <strong>100 MB</strong> limit)</li>
+            <li><code>AssignmentModal.tsx</code>, <code>CapstoneModal.tsx</code>, <code>RubricVisualEditor.tsx</code> (preserves <code>criterion_id</code> across edits, disables Rubric/Test generation until Evaluator Type is selected, adds required <strong>Power BI Reference Document / Drive Link</strong> input before Test Case generation)</li>
+            <li><code>AssignmentView.tsx</code>, <code>CapstoneView.tsx</code>, <code>CollegeAssignmentView.tsx</code> (<code>.pbix</code> upload up to <strong>100 MB</strong>)</li>
+            <li><strong>Verified Live Module 1 Run:</strong> 3 valid `.pbix` students scored <code>100 / 100</code> with full DeepSeek feedback; 2 invalid links/files cleanly marked <code>Failed (marks = null)</code>.</li>
           </ul>
         </div>
+      </div>
+    </section>
+
+    <!-- TAB 8: ASSIGNMENT, RUBRIC & TEST CASE AUTHORING GUIDE -->
+    <section id="tab-authoring" class="tab-panel">
+      <div class="alert alert-info">
+        <strong>Why This Guide Exists:</strong> Our Power BI engine has <strong>zero hardcoded assignment rules</strong>. It grades strictly using the Assignment Instructions, Rubric JSON, and Test Cases JSON saved in the LMS. Follow these rules so generated test cases match what students actually build.
+      </div>
+
+      <h2 class="section-title">1. Rules for Creating a Power BI Assignment</h2>
+      <div class="grid grid-2" style="margin-bottom:20px;">
+        <div class="card">
+          <h3><span class="badge b-red">Common Mistake</span> Placeholder Names vs Real Dataset</h3>
+          <ul class="clean">
+            <li>In Module 1, the written text said <em>"sheet name (Orders or Sales)"</em> and <em>"columns like Sales_Amount or Total_Cost"</em>, while the linked Google Sheet actually had sheet <strong><code>data</code></strong> and columns <code>Sales Person, Country, Product, Date, Amount, Boxes Shipped</code>.</li>
+            <li>Because <code>generateTestCases</code> reads your written instructions (not external spreadsheet links), placeholder names cause test cases to mismatch real student `.pbix` files.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3><span class="badge b-green">Do This Always</span> Assignment Authoring Checklist</h3>
+          <ul class="clean">
+            <li><strong>1. Select Evaluator:</strong> Choose <strong>Power BI Evaluator</strong> in Assignment / Capstone / Evaluation / College Assignment.</li>
+            <li><strong>2. Name Exact Sheet &amp; Columns:</strong> Write the <em>real</em> Excel/CSV sheet/table name and exact column names in the instructions.</li>
+            <li><strong>3. Separate Setup vs Grading:</strong> You can include "Install Power BI Desktop" for students, knowing only `.pbix`-verifiable deliverables are scored.</li>
+            <li><strong>4. Explicit Deliverables:</strong> Only ask for screenshots or PDF/DOCX executive summaries when that module actually assesses them.</li>
+            <li><strong>5. Submission Methods:</strong> Enable File Upload (`.pbix` up to 100 MB) and/or Google Drive / GitHub URL links.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2 class="section-title">2. How Rubrics &amp; Test Cases Must Connect</h2>
+      <div class="chain">
+        <span class="chain-node">0. Select Evaluator Type</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">1. Click "Generate Rubric"</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">Verify criteria sum = 100 &amp; keep <code>criterion_id</code></span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">2. Paste Reference Drive/Docs Link (View access checked)</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">3. Click "Generate Test Cases" (binds <code>criterion_id</code> + <code>referencePack</code>)</span><span class="chain-arrow">-&gt;</span>
+        <span class="chain-node">4. LMS auto-attaches <code>test_case_ids</code></span>
+      </div>
+
+      <table style="margin-bottom:20px;">
+        <thead>
+          <tr>
+            <th><code>test_type</code></th>
+            <th>When to Use</th>
+            <th>Required JSON Fields</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>DATA_TABLE_CHECK</code></td>
+            <td>Loaded table exists with expected columns / row count</td>
+            <td><code>tableName</code>, <code>expectedColumns</code>, optional <code>expectedRowCount</code></td>
+          </tr>
+          <tr>
+            <td><code>POWER_QUERY_M</code> / <code>TABLE_OUTPUT</code></td>
+            <td>Excel/CSV load, headers promoted, duplicates/nulls cleaned</td>
+            <td><code>requiredMTokens</code> (e.g. <code>["Excel.Workbook"]</code>), <code>tableName</code>, <code>expectedColumns</code>, <code>expectNoDuplicates</code>, <code>noNullColumns</code></td>
+          </tr>
+          <tr>
+            <td><code>RELATIONSHIP</code> / <code>STAR_SCHEMA</code></td>
+            <td>Model relationships, cardinality, single direction, active/inactive</td>
+            <td><code>fromTable</code>, <code>fromColumn</code>, <code>toTable</code>, <code>toColumn</code>, <code>expectActive</code>, <code>expectSingleDirection</code></td>
+          </tr>
+          <tr>
+            <td><code>CONTINUOUS_CALENDAR</code></td>
+            <td>Date table continuity (0 gaps, full years, covers fact dates)</td>
+            <td><code>calendarTable</code>, <code>dateColumn</code>, <code>factTable</code>, <code>factDateColumn</code></td>
+          </tr>
+          <tr>
+            <td><code>DAX_FORMULA</code></td>
+            <td>Check required measure exists &amp; uses required technique (not hardcoded)</td>
+            <td><code>measureName</code>, <code>requiredFunctions</code> (e.g. <code>["SUMX"]</code>)</td>
+          </tr>
+          <tr>
+            <td><code>DAX_EXECUTION</code></td>
+            <td>Check numerical value under filter context (Service or Python AST fallback)</td>
+            <td><code>measureName</code>, <code>usePythonDaxFallback: true</code>, optional <code>filterContext</code>, <code>expectedValue</code></td>
+          </tr>
+          <tr>
+            <td><code>REPORT_VISUAL</code> / <code>CONDITIONAL_FORMATTING</code> / <code>DRILL_THROUGH</code></td>
+            <td>KPI card top-25%, charts, slicers, matrix layout, hidden drill-through + back button</td>
+            <td><code>requiredPageName</code>, <code>visualType</code>, <code>requiredField</code>, <code>checkTopQuarterPosition</code>, <code>expectHidden</code>, <code>expectBackButton</code>, <code>drillField</code></td>
+          </tr>
+          <tr>
+            <td><code>RLS_ROLE</code></td>
+            <td>Static Row-Level Security role + filter propagation simulation</td>
+            <td><code>roleName</code>, <code>expectedFilterContains</code>, optional <code>factTable</code>, <code>expectedFactRows</code>, <code>expectedSum</code></td>
+          </tr>
+          <tr>
+            <td><code>PERFORMANCE_ANALYZER</code> / <code>CARDINALITY_CHECK</code></td>
+            <td>Module 9 Performance Analyzer JSON comparison &amp; GUID removal</td>
+            <td><code>visualTitle</code> / schema check</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 class="section-title">3. Live Neon DB Audit: What to Fix in Modules 1–9 Before Generating Rubrics &amp; Tests</h2>
+      <p class="section-sub">Inspected directly from <code>assignments</code> table (read-only). Currently only Module 1 has <code>POWERBI</code>, rubric, and test cases enabled; Modules 2–9 all have <code>evaluator_type = null</code>.</p>
+      <table style="margin-bottom:20px;">
+        <thead>
+          <tr>
+            <th>Module</th>
+            <th>Current DB State</th>
+            <th>What Is Missing / Must Be Edited in Assignment Instructions</th>
+            <th>Rubric &amp; Test-Case Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>M1</strong> (Module 1 Hands-On)</td>
+            <td><span class="badge b-green">POWERBI + Tests Done</span></td>
+            <td>Update text placeholders <code>Orders or Sales</code> / <code>Sales_Amount, Total_Cost</code> to real sheet <code>data</code> &amp; columns <code>Sales Person, Country, Product, Date, Amount, Boxes Shipped</code>.</td>
+            <td>Already tested live (3 &times; <code>100/100</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>M2</strong> (Cleaning &amp; Preparing Data)</td>
+            <td><span class="badge b-red">eval=null | No Rubric/Tests</span></td>
+            <td>Add explicit <strong>save &amp; upload <code>.pbix</code></strong> step + require <strong>1 screenshot</strong> of <em>"Column profiling based on entire data set"</em> + name exact table/columns in <code>product_master.xlsx</code> &amp; <code>transactions.csv</code>.</td>
+            <td>Set <code>POWERBI</code> -> Generate Rubric -> Generate Tests (<code>POWER_QUERY_M</code>, <code>DATA_TABLE_CHECK</code>, <code>SCREENSHOT_REVIEW</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>M3</strong> (Power Query Transformations)</td>
+            <td><span class="badge b-red">eval=null | No Rubric/Tests</span></td>
+            <td>Add explicit <strong>keep Enable Load ON</strong> on all cleaned queries + <strong>save &amp; upload <code>.pbix</code></strong> + list exact sheet/output table names from <code>Module3_Practice_Data</code>.</td>
+            <td>Set <code>POWERBI</code> -> Generate Rubric -> Generate Tests (<code>TABLE_OUTPUT</code> with <code>expectNoDuplicates</code>, <code>noNullColumns</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>M4</strong> (Data Modeling)</td>
+            <td><span class="badge b-red">eval=null | No Rubric/Tests</span></td>
+            <td>Add explicit <strong>save &amp; upload <code>.pbix</code></strong> + list exact fact/dimension table &amp; key names in <code>Module4_Data_Modeling</code> + Mark Calendar as Date Table.</td>
+            <td>Set <code>POWERBI</code> -> Generate Rubric -> Generate Tests (<code>RELATIONSHIP</code>, <code>STAR_SCHEMA</code>, <code>DATE_TABLE</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>M5</strong> (Introduction to DAX)</td>
+            <td><span class="badge b-red">eval=null | No Rubric/Tests</span></td>
+            <td>Add explicit <strong>save &amp; upload <code>.pbix</code></strong> + verify exact table name (<code>Product_Data</code>) and exact required measure names/formulas.</td>
+            <td>Set <code>POWERBI</code> -> Generate Rubric -> Generate Tests (<code>DAX_FORMULA</code> + <code>DAX_EXECUTION</code> with <code>usePythonDaxFallback: true</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>M6</strong> (Time Intelligence)</td>
+            <td><span class="badge b-amber">No Dataset URL</span></td>
+            <td><strong>Add dataset link / starter <code>.pbix</code></strong> containing <code>Fact_Sales</code> (currently <code>urls = []</code>!). Already asks for <code>Calendar_Dimension</code>, <code>.pbix</code> &amp; screenshots.</td>
+            <td>Set <code>POWERBI</code> -> Generate Rubric -> Generate Tests (<code>CONTINUOUS_CALENDAR</code> + <code>DAX_FORMULA</code> + <code>DAX_EXECUTION</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>M7</strong> (Report Design)</td>
+            <td><span class="badge b-amber">eval=null | Strong Prompt</span></td>
+            <td>Cleanest instructions (<code>Retail_Sales</code>, measures, Calendar, visuals, <code>.pbix</code> + screenshots). Confirm <code>Gross_Profit</code>/<code>Profit_Margin</code> formula if used in Matrix.</td>
+            <td>Set <code>POWERBI</code> -> Generate Rubric -> Generate Tests (<code>REPORT_VISUAL</code>, <code>CONDITIONAL_FORMATTING</code>, <code>DRILL_THROUGH</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>M8</strong> (Service, RLS &amp; Governance)</td>
+            <td><span class="badge b-red">eval=null | No Rubric/Tests</span></td>
+            <td>Add explicit <strong>save &amp; upload <code>.pbix</code></strong> + list required <strong>Service screenshots</strong> (Workspace, Manage Access, Refresh, Gateway, App, View As Role) + exact RLS role name/filter.</td>
+            <td>Set <code>POWERBI</code> -> Generate Rubric -> Generate Tests (<code>RLS_ROLE</code> + <code>SERVICE_EVIDENCE</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>M9</strong> (Optimization &amp; Storage Modes)</td>
+            <td><span class="badge b-red">No Dataset URL | eval=null</span></td>
+            <td><strong>Add starter dataset / <code>.pbix</code> link</strong> (currently <code>urls = []</code>!) + require <strong><code>.pbix</code> + Performance Analyzer JSON (or before/after screenshots)</strong>.</td>
+            <td>Set <code>POWERBI</code> -> Generate Rubric -> Generate Tests (<code>PERFORMANCE_ANALYZER</code>, <code>CARDINALITY_CHECK</code>, <code>DAX_FORMULA</code>).</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 class="section-title">4. Golden Rule Before Clicking "Save Assignment"</h2>
+      <div class="alert alert-warn">
+        <strong>30-Second Sanity Check:</strong> Read your generated Test Cases JSON and verify: (1) Every <code>criterion_id</code> / <code>criterion</code> matches your Rubric, (2) <code>tableName</code> &amp; <code>expectedColumns</code> match the real Excel/CSV dataset, and (3) There are no unrequested <code>DAX_FORMULA</code>, <code>SCREENSHOT_REVIEW</code>, or <code>EXECUTIVE_SUMMARY</code> checks for basic modules like Module 1.
       </div>
     </section>
   </main>
@@ -732,4 +930,3 @@
     detailEl.innerHTML = `<h3><code>${FILES[0].path}</code></h3><p style="font-size:14px;margin-top:10px;">${FILES[0].desc}</p>`;
   </script>
 </body>
-</html>
