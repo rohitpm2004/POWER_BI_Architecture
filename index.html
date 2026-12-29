@@ -174,8 +174,88 @@
   <main>
     <!-- TAB 1: FLOW -->
     <section id="tab-flow" class="tab-panel active">
-      <h2 class="section-title">End-to-End Evaluation Pipeline</h2>
-      <p class="section-sub">Click any stage below to see exact inputs, outputs, what happens inside, and how errors are handled.</p>
+      <h2 class="section-title">End-to-End Evaluation Pipeline (Live Production Architecture)</h2>
+      <p class="section-sub">Complete flow from Instructor Stage A/B Authoring &rarr; Student Submission &rarr; Central Evaluator Engine &rarr; Facilitator Review Queue. Click any stage below for exact inputs, logic, and outputs.</p>
+
+      <div class="card" style="margin-bottom:18px;overflow-x:auto;">
+        <svg viewBox="0 0 1140 215" style="width:100%;min-width:860px;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+            </marker>
+          </defs>
+          <!-- Row 1: Authoring -->
+          <rect x="10" y="14" width="215" height="74" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+          <text x="117" y="34" text-anchor="middle" font-size="11" font-weight="800" fill="#1d4ed8">1. AUTHORING (Stage A/B)</text>
+          <text x="117" y="51" text-anchor="middle" font-size="10" fill="#1e293b">Ideal .pbix &rarr; extract tables,</text>
+          <text x="117" y="65" text-anchor="middle" font-size="10" fill="#1e293b">queries, visuals, KPIs + Dry Run</text>
+          <text x="117" y="79" text-anchor="middle" font-size="9.5" fill="#475569">PowerBiReferenceTools.tsx</text>
+
+          <line x1="225" y1="51" x2="258" y2="51" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+          <!-- Student -->
+          <rect x="260" y="14" width="205" height="74" rx="10" fill="#f0fdf4" stroke="#059669" stroke-width="1.5"/>
+          <text x="362" y="34" text-anchor="middle" font-size="11" font-weight="800" fill="#047857">2. STUDENT SUBMISSION</text>
+          <text x="362" y="51" text-anchor="middle" font-size="10" fill="#1e293b">.pbix (S3 / Drive / GitHub)</text>
+          <text x="362" y="65" text-anchor="middle" font-size="10" fill="#1e293b">+ up to 5 PNG/JPG screenshots</text>
+          <text x="362" y="79" text-anchor="middle" font-size="9.5" fill="#475569">SHA-256 + Completed + Recheck</text>
+
+          <line x1="465" y1="51" x2="498" y2="51" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+          <!-- Queue & Loader -->
+          <rect x="500" y="14" width="205" height="74" rx="10" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/>
+          <text x="602" y="34" text-anchor="middle" font-size="11" font-weight="800" fill="#a16207">3. QUEUE &amp; SNAPSHOT</text>
+          <text x="602" y="51" text-anchor="middle" font-size="10" fill="#1e293b">BullMQ (concurrency &le; 3)</text>
+          <text x="602" y="65" text-anchor="middle" font-size="10" fill="#1e293b">Drive API v3 / GitHub Raw</text>
+          <text x="602" y="79" text-anchor="middle" font-size="9.5" fill="#475569">submissionLoader.js + urlGuard</text>
+
+          <line x1="705" y1="51" x2="738" y2="51" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+          <!-- PBIX Extractor -->
+          <rect x="740" y="14" width="205" height="74" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+          <text x="842" y="34" text-anchor="middle" font-size="11" font-weight="800" fill="#6d28d9">4. PBIX EXTRACTION</text>
+          <text x="842" y="51" text-anchor="middle" font-size="10" fill="#1e293b">PBIXRay + DataMashup .m</text>
+          <text x="842" y="65" text-anchor="middle" font-size="10" fill="#1e293b">Legacy Layout &amp; PBIR_FOLDER</text>
+          <text x="842" y="79" text-anchor="middle" font-size="9.5" fill="#475569">MAX_FULL_ROWS=100k OOM guard</text>
+
+          <!-- Connector down to Row 2 -->
+          <path d="M 842 88 L 842 108 L 117 108 L 117 126" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+          <!-- Row 2: Validators -->
+          <rect x="10" y="128" width="250" height="76" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+          <text x="135" y="148" text-anchor="middle" font-size="11" font-weight="800" fill="#6d28d9">5. DETERMINISTIC VALIDATORS</text>
+          <text x="135" y="164" text-anchor="middle" font-size="10" fill="#1e293b">DuckDB comparator, M steps, Schema match,</text>
+          <text x="135" y="178" text-anchor="middle" font-size="10" fill="#1e293b">Python AST DaxEngine, Static RLS, Calendar,</text>
+          <text x="135" y="192" text-anchor="middle" font-size="9.5" fill="#475569">Report Visuals (pivotTable/matrix) &amp; CF</text>
+
+          <line x1="260" y1="166" x2="293" y2="166" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+          <!-- Vision AI -->
+          <rect x="295" y="128" width="215" height="76" rx="10" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+          <text x="402" y="148" text-anchor="middle" font-size="11" font-weight="800" fill="#be123c">6. SCREENSHOT VISION AI</text>
+          <text x="402" y="164" text-anchor="middle" font-size="10" fill="#1e293b">deepseek-flash over ALL valid images</text>
+          <text x="402" y="178" text-anchor="middle" font-size="10" fill="#1e293b">PQ vs Report contract; worst-rank level</text>
+          <text x="402" y="192" text-anchor="middle" font-size="9.5" fill="#475569">Stays Pending until Facilitator confirms</text>
+
+          <line x1="510" y1="166" x2="543" y2="166" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+          <!-- Scoring + AI -->
+          <rect x="545" y="128" width="235" height="76" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+          <text x="662" y="148" text-anchor="middle" font-size="11" font-weight="800" fill="#1d4ed8">7. SCORING + AI EXPLANATION</text>
+          <text x="662" y="164" text-anchor="middle" font-size="10" fill="#1e293b">scoringContract.js (7 levels, N/A, caps)</text>
+          <text x="662" y="178" text-anchor="middle" font-size="10" fill="#1e293b">manual_review_required preserved</text>
+          <text x="662" y="192" text-anchor="middle" font-size="9.5" fill="#475569">aiFeedback.js locked to evidence_ids</text>
+
+          <line x1="780" y1="166" x2="813" y2="166" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+          <!-- Facilitator Queue -->
+          <rect x="815" y="128" width="310" height="76" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+          <text x="970" y="148" text-anchor="middle" font-size="11" font-weight="800" fill="#047857">8. FACILITATOR REVIEW QUEUE &amp; PUBLISH</text>
+          <text x="970" y="164" text-anchor="middle" font-size="10" fill="#1e293b">Needs Review (Oldest First) + Result Level Picker</text>
+          <text x="970" y="178" text-anchor="middle" font-size="10" fill="#1e293b">AI-Judged Confirm | Integrity Dismiss/0/Escalate</text>
+          <text x="970" y="192" text-anchor="middle" font-size="9.5" fill="#475569">Export CSV &rarr; Publish Provisional/Final to Student</text>
+        </svg>
+      </div>
 
       <div class="pipeline" id="pipeline-buttons"></div>
       <div class="detail-box" id="pipeline-detail"></div>
@@ -513,19 +593,22 @@
             <li><code>evaluators/powerbi/engine/powerbi_evaluator.py</code></li>
             <li><code>evaluators/powerbi/submissionLoader.js</code>, <code>scoringContract.js</code> (4 aggregation policies + assertion-level dependency causal chains), <code>aiFeedback.js</code>, <code>evaluatorService.js</code></li>
             <li><code>workers/powerbiWorker.js</code> + <code>config/queueManager.js</code> + <code>controller/evaluatorController.js</code> + <code>router/evaluationRouter.js</code></li>
-            <li><code>tests/test_powerbi_evaluator.mjs</code> (<strong>11/11 assertions passed</strong>) + <code>tests/test_rls_docs_vision_duckdb.py</code> (<strong>7/7 hardening suites passed</strong>)</li>
-            <li><code>submissionLoader.js</code> (GitHub <code>/blob/</code>, <code>/blame/</code>, <code>/raw/</code> -&gt; <code>raw.githubusercontent.com</code> auto-resolution + Google Sheets/Docs -&gt; <code>WRONG_FORMAT</code> + Service Account JWT)</li>
-            <li><code>aiFeedback.js</code> (<code>DEEPSEEK_API_KEY || OPENAI_API_KEY</code> SQL-grade teacher explanations + <code>cited_evidence_ids</code> guard)</li>
+            <li><code>tests/test_powerbi_evaluator.mjs</code> (<strong>15/15 assertions passed</strong>) + <code>tests/test_rls_docs_vision_duckdb.py</code> (<strong>7/7 hardening suites passed</strong>)</li>
+            <li><code>pbix_extractor.py</code> (handles NumPy <code>ndarray</code> <code>model.tables</code> in <code>pbixray 0.15+</code>, enforces <code>MAX_FULL_ROWS=100k</code> OOM guard, parses <code>PBIX_LEGACY_LAYOUT</code> &amp; <code>PBIR_FOLDER</code>)</li>
+            <li><code>powerbi_evaluator.py</code> (Stage A/B <code>extract_reference_pack_from_pbix</code> with <code>schema.queries</code> &amp; <code>schema.report_visuals</code>, space/underscore table normalization, <code>TABLE_OUTPUT</code> DAX fallback, <code>full_tables</code> for Calendar/RLS, <code>matrix</code>&rarr;<code>pivotTable</code> alias, <code>15</code> vs <code>0.15</code> CF boundary)</li>
+            <li><code>visual_evidence_evaluator.py</code> (loops <code>deepseek-flash</code> over all valid screenshots, auto-detects <code>POWER_QUERY_SCREENSHOT</code>, worst-rank <code>candidate_result_level</code>)</li>
+            <li><code>submissionLoader.js</code> (GitHub <code>/blob/</code>, <code>/blame/</code>, <code>/raw/</code> -&gt; <code>raw.githubusercontent.com</code>, Google Drive files &amp; folders via <code>GOOGLE_DRIVE_API_KEY</code>, <code>ftp://</code>/<code>file://</code> rejected upfront)</li>
+            <li><code>aiFeedback.js</code> &amp; <code>scoringContract.js</code> (<code>DEEPSEEK_API_KEY || OPENAI_API_KEY</code>, <code>cited_evidence_ids</code> guard, <code>manual_review_required</code> propagated on pending criteria)</li>
           </ul>
         </div>
         <div class="card">
-          <h3><span class="badge b-green">async-lms</span> LMS &amp; UI Integration</h3>
+          <h3><span class="badge b-green">async-lms</span> LMS, Review Queue &amp; Deploy</h3>
           <ul class="clean">
-            <li><code>backend/controllers/evaluation.controller.js</code> (<code>POWERBI</code> registration, mandatory Evaluator Type gate, Power BI <code>referenceDocUrl</code> View-access verification via <code>probeUrlAccess()</code> + <code>referencePack</code> embedding, SQL &amp; Power BI <code>criterion_id</code> binding, <code>PROVISIONAL</code> vs <code>FINAL</code> publish guard)</li>
-            <li><code>backend/routes/student.routes.js</code> &amp; <code>collegeAssignment.routes.js</code> (<code>.pbix</code> allowed, aligned <strong>100 MB</strong> limit)</li>
-            <li><code>AssignmentModal.tsx</code>, <code>CapstoneModal.tsx</code>, <code>RubricVisualEditor.tsx</code> (preserves <code>criterion_id</code> across edits, disables Rubric/Test generation until Evaluator Type is selected, adds required <strong>Power BI Reference Document / Drive Link</strong> input before Test Case generation)</li>
-            <li><code>AssignmentView.tsx</code>, <code>CapstoneView.tsx</code>, <code>CollegeAssignmentView.tsx</code> (<code>.pbix</code> upload up to <strong>100 MB</strong>)</li>
-            <li><strong>Verified Live Module 1 Run:</strong> 3 valid `.pbix` students scored <code>100 / 100</code> with full DeepSeek feedback; 2 invalid links/files cleanly marked <code>Failed (marks = null)</code>.</li>
+            <li><code>backend/controllers/evaluation.controller.js</code> &amp; <code>PowerBiReferenceTools.tsx</code> (Stage A/B <strong>Verify &amp; Extract .pbix</strong>, <strong>Dry Run Test .pbix</strong>, Batch Service Licenses toggle, <code>aggregation_policy</code> preserved, 120s extraction timeout)</li>
+            <li><code>backend/migrations/002_student_loop.sql</code> &amp; <code>003_facilitator_review_queue.sql</code> + <code>backend/utils/reviewQueueHelper.js</code> (Student Completed toggle + Re-check Request; Facilitator <strong>Needs Review (Oldest First)</strong>, 5-tier <strong>Result Level</strong> picker, <strong>AI-Judged</strong> Agree &amp; Confirm, <strong>Integrity Flag</strong> Dismiss/Confirm 0/Escalate, Export CSV)</li>
+            <li><code>AssignmentView.tsx</code>, <code>CapstoneView.tsx</code>, <code>CollegeAssignmentView.tsx</code>, <code>StudentTaskWorkspace.tsx</code> (<code>.pbix</code> upload up to <strong>100 MB</strong> + up to 5 screenshots)</li>
+            <li><code>.github/workflows/deploy.yml</code> (installs <code>python3-pip</code> + <code>requirements.txt</code>, injects <code>ENV_FILE</code> secret, reloads PM2 with <code>--update-env</code>)</li>
+            <li><strong>Verified Live Runs:</strong> Modules 1, 2, 3, 4 &amp; 5 tested end-to-end (including production EC2 <code>pbixray 0.15.6</code> + <code>deepseek-flash</code> Vision AI).</li>
           </ul>
         </div>
       </div>
@@ -890,29 +973,26 @@
       toolsGrid.appendChild(card);
     });
 
-    // Folder tree data
+    // Folder tree data (actual live codebase files)
     const FILES = [
-      { path: "central-evaluator/workers/powerbiWorker.js", desc: "BullMQ async worker consuming Power BI evaluation jobs with timeouts, retries, and cleanup." },
-      { path: "central-evaluator/evaluators/powerbi/submissionLoader.js", desc: "Handles Direct .pbix upload, Google Drive file/folder snapshots, SHA-256, short-answer fields, and Capstone PDF/DOCX." },
-      { path: "central-evaluator/evaluators/powerbi/evaluatorService.js", desc: "Node.js orchestrator calling Python extraction/validation, scoringContract.js, aiFeedback.js, and webhook delivery." },
-      { path: "central-evaluator/evaluators/powerbi/scoringContract.js", desc: "Enforces 7 result levels (100/80/50/10/0/PENDING/N/A), technique caps, single-penalty rule, and non-rescaled pending math." },
-      { path: "central-evaluator/evaluators/powerbi/aiFeedback.js", desc: "Generates grounded teacher explanations from locked scores + evidence, and drafts Design/Summary judgements for facilitator approval." },
-      { path: "central-evaluator/evaluators/powerbi/engine/pbixExtractor.py", desc: "Sandboxed ZIP unpacking + PBIXRay + DataMashup extraction + storage mode detection (Import/DirectQuery/Live)." },
-      { path: "central-evaluator/evaluators/powerbi/engine/reportExtractor.py", desc: "Separate adapters for PBIX Legacy Layout, PBIR-Legacy (report.json), PBIR folders, and Service Report Definitions." },
-      { path: "central-evaluator/evaluators/powerbi/engine/evidenceNormalizer.py", desc: "Normalizes all extracted facts into the Evidence Registry with provenance (student_pbix vs reference_pbix)." },
-      { path: "central-evaluator/evaluators/powerbi/engine/dataInspector.py", desc: "DuckDB + pandas comparison of imported table rows, nulls, duplicates, key uniqueness, and column types." },
-      { path: "central-evaluator/evaluators/powerbi/engine/powerQueryEvaluator.py", desc: "Split into M Structural Validator (steps/columns) and M Output Validator (actual table output)." },
-      { path: "central-evaluator/evaluators/powerbi/engine/modelEvaluator.py", desc: "Validates relationships, star schema, active/inactive dates, Mark as Date Table, RLS definitions, and cascading errors." },
-      { path: "central-evaluator/evaluators/powerbi/engine/semanticModelProvisioner.py", desc: "Imports student .pbix into isolated test workspace, retrieves model ID, and cleans up temporary models." },
-      { path: "central-evaluator/evaluators/powerbi/engine/daxExecutionAdapter.py", desc: "Executes DAX test grids & RLS viewer checks through Execute Queries / XMLA / Local AS (returns UNABLE_TO_VERIFY if unsupported)." },
-      { path: "central-evaluator/evaluators/powerbi/engine/daxEvaluator.py", desc: "Runs DAX structural technique checks (SUMX, VAR, DIVIDE, ALL, etc.) + assertion-level tolerance checks (+/-0.01 / 0.01%)." },
-      { path: "central-evaluator/evaluators/powerbi/engine/reportEvaluator.py", desc: "Static Report Validator checking visual types, field bindings, slicers, conditional formatting, and drill-through config." },
-      { path: "central-evaluator/evaluators/powerbi/engine/functionalReportTester.py", desc: "Functional Report Validator verifying interactions, rendering (Export to File), or routing to screenshot/facilitator review." },
-      { path: "central-evaluator/evaluators/powerbi/engine/referencePackManager.py", desc: "Two-stage Reference Pack builder: extracts reference .pbix -> validates against official data -> requires facilitator approval." },
-      { path: "central-evaluator/evaluators/powerbi/engine/assignmentManifestValidator.py", desc: "Blocks publishing if automatic criteria lack test_case_ids, assertions lack evidence, or reference pack is unapproved." },
-      { path: "central-evaluator/evaluators/powerbi/engine/evaluationPlanBuilder.py", desc: "Selects required extractors, validators, and capability checks from the approved manifest." },
-      { path: "central-evaluator/evaluators/powerbi/engine/evaluationReconciler.py", desc: "Verifies scoring invariants (no double counting, pending != 0, sum matches) before publishing to async-lms." },
-      { path: "async-lms/backend/controllers/evaluation.controller.js", desc: "Registers POWERBI evaluator, handles provisional pending scores, batch Not-Applicable redistribution, and Facilitator Review & Publish Gate." }
+      { path: "central-evaluator/workers/powerbiWorker.js", desc: "BullMQ async worker (concurrency <= 3, lockDuration 180s) consuming Power BI evaluation jobs and delivering webhooks." },
+      { path: "central-evaluator/controller/evaluatorController.js", desc: "Validates payloads (rejects ftp:// and file:// upfront), queues jobs, and serves /powerbi/extract-reference-pack and /powerbi/dry-run." },
+      { path: "central-evaluator/evaluators/powerbi/submissionLoader.js", desc: "Downloads .pbix (max 100 MB) and up to 10 screenshots via Google Drive API v3 (files & folders), GitHub raw, or S3; computes SHA-256." },
+      { path: "central-evaluator/evaluators/powerbi/evaluatorService.js", desc: "Node.js orchestrator running Stage A/B extraction, Redis cache (extractorVersion 1.3.0), Python engine, scoringContract.js, and aiFeedback.js." },
+      { path: "central-evaluator/evaluators/powerbi/scoringContract.js", desc: "Enforces 7 result levels (100/80/50/10/0/UNABLE_TO_VERIFY/N/A), 4 aggregation policies, technique caps, and manual_review_required propagation." },
+      { path: "central-evaluator/evaluators/powerbi/aiFeedback.js", desc: "Generates grounded DeepSeek feedback locked to scoring and evidence_registry (rejects fabricated evidence_ids)." },
+      { path: "central-evaluator/evaluators/powerbi/engine/powerbi_evaluator.py", desc: "Main Python engine + Stage A/B extract_reference_pack_from_pbix (tables, queries, report_visuals, KPIs), schema matching, and all static validators." },
+      { path: "central-evaluator/evaluators/powerbi/engine/pbix_extractor.py", desc: "Sandboxed ZIP unpacking, PBIXRay (with NumPy ndarray fix), DataMashup .m scripts, MAX_FULL_ROWS=100k OOM guard, and PBIX_LEGACY_LAYOUT / PBIR_FOLDER adapters." },
+      { path: "central-evaluator/evaluators/powerbi/engine/manifest_governance.py", desc: "Capability Registry, Manifest Validator, Reference Pack resolver, Evaluation Plan Builder (routes usePythonDaxFallback), and Reconciler." },
+      { path: "central-evaluator/evaluators/powerbi/engine/dax_pattern_evaluator.py", desc: "Restricted Python AST DaxEngine (~15 DAX functions) for DAX_EXECUTION fallback without Power BI Service." },
+      { path: "central-evaluator/evaluators/powerbi/engine/dax_execution_adapter.py", desc: "Optional Power BI Service REST API adapter when POWERBI_TENANT_ID / CLIENT_ID / WORKSPACE_ID are configured." },
+      { path: "central-evaluator/evaluators/powerbi/engine/data_comparator.py", desc: "DuckDB full-table multiset comparison catching value swaps, missing rows, duplicates, and null mismatches." },
+      { path: "central-evaluator/evaluators/powerbi/engine/rls_simulator.py", desc: "Static RLS filter-propagation simulator supporting both multi-hop dimension paths and same-table fact filters." },
+      { path: "central-evaluator/evaluators/powerbi/engine/visual_evidence_evaluator.py", desc: "Validates screenshots (magic bytes, dimensions, non-blank), separates POWER_QUERY_SCREENSHOT vs PBIX_REPORT_SCREENSHOT, and runs deepseek-flash across all valid images with worst-rank aggregation." },
+      { path: "central-evaluator/evaluators/powerbi/engine/executive_summary_evaluator.py", desc: "Extracts Capstone PDF/DOCX text and verifies numeric claims deterministically (+/-2% tolerance)." },
+      { path: "async-lms/backend/controllers/evaluation.controller.js", desc: "Stage A/B reference pack + Dry Run proxy, LLM test-case generator with schema.queries injection, Student Loop & Facilitator Review Queue endpoints." },
+      { path: "async-lms/backend/utils/reviewQueueHelper.js", desc: "Computes review_reasons (pending, ai_judged, integrity_flag, near_pass, recheck_requested) and 5-tier Result Level overrides." },
+      { path: "async-lms/frontend/src/components/common/assignment/PowerBiReferenceTools.tsx", desc: "Verify & Extract .pbix (Stage A/B) button, Dry Run Test .pbix modal, and Batch Power BI Service Licenses toggle." }
     ];
     const treeEl = document.getElementById('folder-tree');
     const detailEl = document.getElementById('folder-detail');
@@ -930,3 +1010,4 @@
     detailEl.innerHTML = `<h3><code>${FILES[0].path}</code></h3><p style="font-size:14px;margin-top:10px;">${FILES[0].desc}</p>`;
   </script>
 </body>
+</html>
